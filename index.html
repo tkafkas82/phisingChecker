@@ -1,0 +1,699 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- No network access at all: nothing pasted here can leave this computer. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:;">
+<title>Phishing Checker</title>
+<style>
+:root{
+  --bg:#f5f6f8; --surface:#ffffff; --surface2:#f0f2f5; --text:#1b1f24; --muted:#5d6670; --border:#dde1e6;
+  --accent:#0b5cad; --accent-text:#ffffff;
+  --high:#c62828; --high-bg:#fdecea; --med:#b45309; --med-bg:#fff4e0; --low:#4b5563; --low-bg:#eef0f3;
+  --ok:#1e7a3c; --ok-bg:#e6f4ea; --info:#0b5cad; --info-bg:#e8f1fb;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#121417; --surface:#1b1e23; --surface2:#23272d; --text:#e6e8eb; --muted:#9aa3ad; --border:#30353c;
+    --accent:#5aa2f0; --accent-text:#0b1220;
+    --high:#ff7b72; --high-bg:#3a1d1d; --med:#f0b45a; --med-bg:#3a2c14; --low:#b3bac2; --low-bg:#272b31;
+    --ok:#6fcf8a; --ok-bg:#16301f; --info:#7db6f5; --info-bg:#172a40;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#121417; --surface:#1b1e23; --surface2:#23272d; --text:#e6e8eb; --muted:#9aa3ad; --border:#30353c;
+  --accent:#5aa2f0; --accent-text:#0b1220;
+  --high:#ff7b72; --high-bg:#3a1d1d; --med:#f0b45a; --med-bg:#3a2c14; --low:#b3bac2; --low-bg:#272b31;
+  --ok:#6fcf8a; --ok-bg:#16301f; --info:#7db6f5; --info-bg:#172a40;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif}
+header{padding:20px 16px 8px;max-width:1280px;margin:0 auto}
+header h1{margin:0;font-size:22px}
+header p{margin:4px 0 0;color:var(--muted)}
+main{max-width:1280px;margin:0 auto;padding:12px 16px 40px;display:grid;gap:16px;grid-template-columns:1fr}
+@media (min-width:980px){main{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:16px}
+.card h2,.card h3{margin:0 0 10px}
+.card h3{font-size:16px}
+textarea{width:100%;min-height:300px;resize:vertical;background:var(--surface2);color:var(--text);border:2px dashed var(--border);border-radius:8px;padding:10px;font:12.5px/1.45 Consolas,"Cascadia Mono",monospace}
+textarea.drag{border-color:var(--accent);background:var(--info-bg)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+button{font:inherit;border:1px solid var(--border);background:var(--surface2);color:var(--text);padding:7px 14px;border-radius:7px;cursor:pointer}
+button:hover{filter:brightness(.96)}
+button.primary{background:var(--accent);color:var(--accent-text);border-color:var(--accent);font-weight:600}
+details{margin-top:12px;border-top:1px solid var(--border);padding-top:10px}
+summary{cursor:pointer;font-weight:600}
+details ul{padding-left:20px;margin:8px 0}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+label{display:block;font-weight:600;margin:10px 0 4px}
+details textarea{min-height:120px;border-style:solid}
+input[type=text]{width:100%;padding:7px 9px;border:1px solid var(--border);border-radius:7px;background:var(--surface2);color:var(--text);font:inherit}
+.verdict{display:flex;gap:16px;align-items:center;border-radius:10px;padding:16px;margin-bottom:16px;border:1px solid var(--border)}
+.verdict .score{font-size:30px;font-weight:700;min-width:84px;text-align:center;line-height:1}
+.verdict .score small{display:block;font-size:12px;font-weight:400;color:var(--muted);margin-top:4px}
+.verdict h2{margin:0;font-size:20px}
+.verdict p{margin:4px 0 0}
+.v-high{background:var(--high-bg);border-color:var(--high)} .v-high .score,.v-high h2{color:var(--high)}
+.v-med{background:var(--med-bg);border-color:var(--med)} .v-med .score,.v-med h2{color:var(--med)}
+.v-low{background:var(--ok-bg);border-color:var(--ok)} .v-low .score,.v-low h2{color:var(--ok)}
+.findings{list-style:none;padding:0;margin:0}
+.findings li{display:flex;gap:10px;padding:9px 0;border-top:1px solid var(--border)}
+.findings li:first-child{border-top:0}
+.findings b{display:block}
+.findings .d{color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+.tag{flex:none;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;padding:2px 7px;border-radius:5px;height:fit-content;margin-top:2px;min-width:62px;text-align:center}
+.t-high{background:var(--high-bg);color:var(--high)} .t-medium{background:var(--med-bg);color:var(--med)}
+.t-low{background:var(--low-bg);color:var(--low)} .t-ok{background:var(--ok-bg);color:var(--ok)} .t-info{background:var(--info-bg);color:var(--info)}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}
+dt{color:var(--muted)} dd{margin:0;overflow-wrap:anywhere}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;padding:7px 8px;border-top:1px solid var(--border);vertical-align:top;overflow-wrap:anywhere}
+th{color:var(--muted);font-weight:600;border-top:0}
+.host{font-weight:700}
+.url{font-family:Consolas,monospace;font-size:12px;color:var(--muted);word-break:break-all}
+.todo ol{margin:6px 0 0;padding-left:20px}
+.empty ul{padding-left:20px}
+kbd{border:1px solid var(--border);border-bottom-width:2px;border-radius:4px;padding:0 4px;font-size:12px;background:var(--surface2)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Phishing Checker</h1>
+  <p>Paste an email, or drop a <b>.eml</b> / <b>.msg</b> file, to check it for phishing signs. Everything runs on this computer and nothing is uploaded.</p>
+</header>
+<main>
+  <section>
+    <div class="card">
+      <textarea id="raw" spellcheck="false" placeholder="Paste the full email source here (best), just the headers, or just the text of the email.&#10;&#10;Or drag a .eml / .msg file onto this box."></textarea>
+      <div class="btns">
+        <button class="primary" id="go">Check email</button>
+        <button id="open">Open file…</button>
+        <button id="example">Try an example</button>
+        <button id="clear">Clear</button>
+        <input type="file" id="file" accept=".eml,.msg,.txt,.htm,.html" hidden>
+      </div>
+      <p class="small muted" style="margin:8px 0 0">Tip: <kbd>Ctrl</kbd>+<kbd>Enter</kbd> runs the check.</p>
+
+      <details>
+        <summary>How do I get the email source from Outlook?</summary>
+        <ul class="small">
+          <li><b>Classic Outlook (Windows):</b> drag the email from Outlook to your Desktop to create a <b>.msg</b> file, then drop that file here. You can also use <i>File → Save As → Outlook Message Format</i>.</li>
+          <li><b>New Outlook / Outlook on the web:</b> open the email, then choose <i>⋯ → View → View message source</i>. Press <kbd>Ctrl</kbd>+<kbd>A</kbd> and <kbd>Ctrl</kbd>+<kbd>C</kbd>, then paste here.</li>
+          <li><b>Headers only:</b> in classic Outlook, open the email and choose <i>File → Properties</i>, then copy the <i>Internet headers</i>. This checks the sender but not the links.</li>
+          <li>You can also paste just the visible text. The tool then runs fewer checks.</li>
+        </ul>
+      </details>
+
+      <details id="settingsBox">
+        <summary>Settings</summary>
+        <label for="trusted">Trusted domains (one per line)</label>
+        <div class="small muted">Use your organisation's and partners' real domains. Senders and links that imitate them get flagged.</div>
+        <textarea id="trusted" spellcheck="false"></textarea>
+        <label for="report">How to report phishing (shown to users)</label>
+        <input type="text" id="report">
+        <div class="btns"><button id="saveSettings">Save settings</button><button id="resetSettings">Reset to defaults</button><span id="savedMsg" class="small muted" style="align-self:center"></span></div>
+      </details>
+    </div>
+  </section>
+
+  <section id="results">
+    <div class="card empty">
+      <h3>What this checks</h3>
+      <ul>
+        <li><b>Fake senders:</b> failed SPF/DKIM/DMARC, sender names that impersonate a brand, look-alike domains such as <code>nbg-gr.com</code> or <code>rnicrosoft.com</code>, and replies that go to a different address.</li>
+        <li><b>Deceptive links:</b> link text that shows one site but opens another, raw IP addresses, URL shorteners, free hosting often used for fake login pages, and unusual domain endings. Microsoft Safe Links are unwrapped automatically.</li>
+        <li><b>Dangerous attachments:</b> programs, scripts, macro documents, HTML files that open as web pages, and double extensions like <code>invoice.pdf.exe</code>.</li>
+        <li><b>Pressure tactics</b> in English and Greek: urgency, threats to close your account, requests for passwords or OTP codes, payment or IBAN changes, prizes and refunds.</li>
+      </ul>
+      <p class="small muted">A clean result does not guarantee an email is safe. If you have any doubt, contact the sender through a channel you already know, not through the email.</p>
+    </div>
+  </section>
+</main>
+
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ================= Settings ================= */
+const DEFAULT_TRUSTED = ['nbg.gr','gov.gr','aade.gr','elta.gr','microsoft.com','microsoftonline.com','office.com','office365.com',
+  'sharepoint.com','apple.com','google.com','paypal.com','amazon.com','dhl.com','docusign.com','docusign.net','linkedin.com'];
+const DEFAULT_REPORT = 'Use the "Report" / "Report phishing" button in Outlook, or forward the email as an attachment to your IT Security team.';
+let settings = {trusted: DEFAULT_TRUSTED.slice(), report: DEFAULT_REPORT};
+try { const s = JSON.parse(localStorage.getItem('phishcheck.settings') || 'null'); if (s && Array.isArray(s.trusted)) settings = {trusted: s.trusted, report: s.report || DEFAULT_REPORT}; } catch (e) {}
+function showSettings(){ $('#trusted').value = settings.trusted.join('\n'); $('#report').value = settings.report; }
+showSettings();
+$('#saveSettings').onclick = () => {
+  settings.trusted = $('#trusted').value.split(/[\s,;]+/).map(s => s.trim().toLowerCase().replace(/^@|^https?:\/\/|\/.*$/g,'')).filter(Boolean);
+  settings.report = $('#report').value.trim() || DEFAULT_REPORT;
+  try { localStorage.setItem('phishcheck.settings', JSON.stringify(settings)); $('#savedMsg').textContent = 'Saved.'; } catch (e) { $('#savedMsg').textContent = 'Applied for this session (browser storage unavailable).'; }
+  showSettings(); if ($('#raw').value.trim()) run();
+};
+$('#resetSettings').onclick = () => { settings = {trusted: DEFAULT_TRUSTED.slice(), report: DEFAULT_REPORT}; try { localStorage.removeItem('phishcheck.settings'); } catch (e) {} showSettings(); $('#savedMsg').textContent = 'Defaults restored.'; };
+
+/* ================= Byte / encoding helpers ================= */
+const bin2bytes = s => { const a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i) & 255; return a; };
+const bytes2bin = u => { let r = ''; for (let i = 0; i < u.length; i += 8192) r += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return r; };
+const str2bin = s => bytes2bin(new TextEncoder().encode(s));
+function decodeBytes(bytes, cs){
+  cs = (cs || 'utf-8').trim().toLowerCase().replace(/^["']|["']$/g, '');
+  try { return new TextDecoder(cs).decode(bytes); } catch (e) { return new TextDecoder('utf-8').decode(bytes); }
+}
+const qpDecode = s => s.replace(/=\r?\n/g, '').replace(/=([0-9A-Fa-f]{2})/g, (m, h) => String.fromCharCode(parseInt(h, 16)));
+function b64(s){ s = s.replace(/[^A-Za-z0-9+/]/g, ''); while (s.length % 4) s += '='; try { return atob(s); } catch (e) { return ''; } }
+function decodeWords(s){
+  s = s.replace(/(=\?[^?]+\?[bq]\?[^?]*\?=)\s+(?==\?)/gi, '$1');
+  return s.replace(/=\?([^?*]+)(?:\*[^?]*)?\?([bq])\?([^?]*)\?=/gi, (m, cs, enc, txt) => {
+    try { const raw = enc.toLowerCase() === 'b' ? b64(txt) : qpDecode(txt.replace(/_/g, ' ')); return decodeBytes(bin2bytes(raw), cs); } catch (e) { return m; }
+  });
+}
+const hval = bin => decodeWords(decodeBytes(bin2bytes(bin), 'utf-8')).trim();
+
+/* ================= MIME parsing ================= */
+const KNOWN = new Set(['from','to','subject','date','received','message-id','return-path','delivered-to','mime-version','reply-to','authentication-results','content-type','cc','x-mailer','dkim-signature','received-spf','thread-topic','sender']);
+function splitMsg(bin){
+  bin = bin.replace(/\r\n/g, '\n');
+  const i = bin.indexOf('\n\n');
+  return i < 0 ? {h: bin, b: ''} : {h: bin.slice(0, i), b: bin.slice(i + 2)};
+}
+function parseHeaderBlock(h){
+  const list = [];
+  h.replace(/\n[ \t]+/g, ' ').split('\n').forEach(line => {
+    const i = line.indexOf(':');
+    if (i > 0 && /^[!-9;-~]+$/.test(line.slice(0, i))) list.push([line.slice(0, i).toLowerCase(), line.slice(i + 1).trim()]);
+  });
+  return list;
+}
+function getParam(v, name){
+  if (!v) return '';
+  let m = v.match(new RegExp('(?:^|;)\\s*' + name + '\\*=\\s*("[^"]*"|[^;]*)', 'i'));
+  if (m) {
+    const p = m[1].trim().replace(/^"|"$/g, ''); const mm = p.match(/^([^']*)'[^']*'(.*)$/);
+    if (mm) { try { return decodeBytes(bin2bytes(unescape(mm[2])), mm[1] || 'utf-8'); } catch (e) {} }
+    return p;
+  }
+  const parts = []; const re = new RegExp('(?:^|;)\\s*' + name + '\\*(\\d+)\\*?=\\s*("[^"]*"|[^;]*)', 'gi'); let x;
+  while ((x = re.exec(v))) parts[+x[1]] = x[2].trim().replace(/^"|"$/g, '');
+  if (parts.length) { const j = parts.join(''); try { return decodeURIComponent(j.replace(/^[^']*'[^']*'/, '')); } catch (e) { return hval(j); } }
+  m = v.match(new RegExp('(?:^|;)\\s*' + name + '\\s*=\\s*(?:"([^"]*)"|([^;\\s]*))', 'i'));
+  return m ? hval(m[1] !== undefined ? m[1] : m[2]) : '';
+}
+function decodeCTE(body, cte){
+  if (cte === 'base64') return b64(body);
+  if (cte === 'quoted-printable') return qpDecode(body);
+  return body;
+}
+function parseEntity(bin, out, depth){
+  const {h, b} = splitMsg(bin); const hl = parseHeaderBlock(h);
+  walk(n => { const f = hl.find(x => x[0] === n); return f ? f[1] : ''; }, b, out, depth);
+}
+function walk(get, body, out, depth){
+  const ct = get('content-type') || 'text/plain';
+  const type = ct.split(';')[0].trim().toLowerCase();
+  const cte = (get('content-transfer-encoding') || '').trim().toLowerCase();
+  const cd = get('content-disposition');
+  const fname = getParam(cd, 'filename') || getParam(ct, 'name');
+  if (type.startsWith('multipart/') && depth < 25) {
+    const bd = getParam(ct, 'boundary');
+    if (bd) {
+      const segs = body.split('--' + bd);
+      for (let i = 1; i < segs.length; i++) { const s = segs[i]; if (s.startsWith('--')) break; parseEntity(s.replace(/^[ \t]*\n/, ''), out, depth + 1); }
+      return;
+    }
+  }
+  const raw = decodeCTE(body, cte);
+  if (type === 'message/rfc822' && depth < 25) { out.attachments.push({name: fname || 'attached message (.eml)', type}); parseEntity(raw, out, depth + 1); return; }
+  const isAttachment = /^\s*attachment/i.test(cd) || (fname && !(type.startsWith('text/') && /^\s*inline/i.test(cd)));
+  if (isAttachment || !type.startsWith('text/')) { if (fname || isAttachment) out.attachments.push({name: fname || '(unnamed)', type, size: raw.length}); return; }
+  const text = decodeBytes(bin2bytes(raw), getParam(ct, 'charset'));
+  if (type === 'text/html') out.html.push(text); else out.text.push(text);
+}
+function modelFromBin(bin){
+  bin = bin.replace(/^\s+/, '');
+  const firstLine = bin.split(/\r?\n/, 1)[0] || '';
+  const {h, b} = splitMsg(bin); const hl = parseHeaderBlock(h);
+  if (/^[A-Za-z][A-Za-z0-9-]*:/.test(firstLine) && hl.filter(x => KNOWN.has(x[0])).length >= 2) {
+    const out = {html: [], text: [], attachments: []};
+    walk(n => { const f = hl.find(x => x[0] === n); return f ? f[1] : ''; }, b, out, 0);
+    return Object.assign(out, {headers: hl, hasHeaders: true, headersOnly: !b.trim(), notes: []});
+  }
+  const txt = decodeBytes(bin2bytes(bin), 'utf-8'); const isHtml = /<(a|html|body|div|p|table)\b/i.test(txt);
+  return {headers: [], hasHeaders: false, headersOnly: false, html: isHtml ? [txt] : [], text: isHtml ? [] : [txt], attachments: [], notes: []};
+}
+
+/* ================= Outlook .msg (Compound File) reader ================= */
+function modelFromMsg(buf){
+  const dv = new DataView(buf), u8 = new Uint8Array(buf);
+  const ss = 1 << dv.getUint16(30, true), mss = 1 << dv.getUint16(32, true);
+  const nFat = dv.getUint32(44, true), dirStart = dv.getUint32(48, true), cutoff = dv.getUint32(56, true);
+  const mfStart = dv.getUint32(60, true), nMf = dv.getUint32(64, true), difStart = dv.getUint32(68, true), nDif = dv.getUint32(72, true);
+  const off = s => (s + 1) * ss;
+  const END = 0xFFFFFFFA;
+  const fatSecs = [];
+  for (let i = 0; i < 109 && fatSecs.length < nFat; i++) fatSecs.push(dv.getUint32(76 + i * 4, true));
+  let d = difStart;
+  for (let k = 0; k < nDif && d < END; k++) { const per = ss / 4 - 1; for (let i = 0; i < per && fatSecs.length < nFat; i++) fatSecs.push(dv.getUint32(off(d) + i * 4, true)); d = dv.getUint32(off(d) + per * 4, true); }
+  const fat = [];
+  fatSecs.forEach(s => { if (off(s) + ss <= u8.length) for (let i = 0; i < ss / 4; i++) fat.push(dv.getUint32(off(s) + i * 4, true)); });
+  const chain = (s, tbl) => { const r = []; let g = 0; while (s < END && s < tbl.length + 1 && g++ < 2e6) { r.push(s); s = tbl[s]; if (s === undefined) break; } return r; };
+  const readChain = (s, size) => { const secs = chain(s, fat); const out = new Uint8Array(secs.length * ss); secs.forEach((x, i) => out.set(u8.subarray(off(x), off(x) + ss), i * ss)); return size != null ? out.subarray(0, size) : out; };
+  const dir = readChain(dirStart); const ddv = new DataView(dir.buffer);
+  const entries = [];
+  for (let i = 0; i + 128 <= dir.length; i += 128) {
+    const nl = ddv.getUint16(i + 64, true); let name = '';
+    for (let j = 0; j < nl / 2 - 1; j++) name += String.fromCharCode(ddv.getUint16(i + j * 2, true));
+    entries.push({idx: i / 128, name, type: dir[i + 66], left: ddv.getUint32(i + 68, true), right: ddv.getUint32(i + 72, true), child: ddv.getUint32(i + 76, true), start: ddv.getUint32(i + 116, true), size: ddv.getUint32(i + 120, true)});
+  }
+  const root = entries[0];
+  const mini = readChain(root.start, root.size);
+  const minifat = [];
+  if (nMf) { const mf = readChain(mfStart); const mdv = new DataView(mf.buffer); for (let i = 0; i < mf.length / 4; i++) minifat.push(mdv.getUint32(i * 4, true)); }
+  const readStream = e => {
+    if (e.size < cutoff) { const secs = chain(e.start, minifat); const out = new Uint8Array(secs.length * mss); secs.forEach((x, i) => out.set(mini.subarray(x * mss, x * mss + mss), i * mss)); return out.subarray(0, e.size); }
+    return readChain(e.start, e.size);
+  };
+  const kids = idx => { const r = []; const seen = new Set(); const visit = i => { if (i >= entries.length || seen.has(i)) return; seen.add(i); const e = entries[i]; visit(e.left); r.push(e); visit(e.right); }; visit(entries[idx].child); return r; };
+  const find = (list, id) => list.find(e => e.name.toUpperCase() === '__SUBSTG1.0_' + id);
+  const str = (list, id) => {
+    let e = find(list, id + '001F'); if (e) return decodeBytes(readStream(e), 'utf-16le').replace(/\0+$/, '');
+    e = find(list, id + '001E'); if (e) return decodeBytes(readStream(e), 'windows-1252').replace(/\0+$/, '');
+    return '';
+  };
+  const top = kids(0);
+  const headers = str(top, '007D');
+  const out = {html: [], text: [], attachments: [], notes: []};
+  const htmlE = find(top, '10130102');
+  if (htmlE) { const b = readStream(htmlE); const head = bytes2bin(b.subarray(0, 3000)); const m = head.match(/charset\s*=\s*["']?([\w-]+)/i); out.html.push(decodeBytes(b, m ? m[1] : 'utf-8')); }
+  const body = str(top, '1000'); if (body) out.text.push(body);
+  if (!htmlE && body) out.notes.push('This .msg has no HTML version, so links were read from the plain-text version.');
+  top.filter(e => e.type === 1 && /^__attach_version1\.0_/i.test(e.name)).forEach(a => { const k = kids(a.idx); out.attachments.push({name: str(k, '3707') || str(k, '3704') || str(k, '3001') || '(unnamed)'}); });
+  if (headers) { out.headers = parseHeaderBlock(splitMsg(str2bin(headers)).h); out.hasHeaders = true; }
+  else {
+    const name = str(top, '0C1A') || str(top, '0042'), email = str(top, '5D01') || str(top, '0C1F') || str(top, '0065');
+    out.headers = [['from', str2bin(name ? `"${name}" <${email}>` : email)], ['subject', str2bin(str(top, '0037'))]];
+    out.hasHeaders = false; out.notes.push('This .msg has no internet headers (often the case for internal or draft messages), so sender authentication could not be checked.');
+  }
+  out.headersOnly = false;
+  return out;
+}
+
+/* ================= Domain helpers ================= */
+const SLD = new Set(['co.uk','org.uk','ac.uk','gov.uk','com.gr','gov.gr','edu.gr','org.gr','net.gr','com.cy','ac.cy','com.au','net.au','co.jp','co.nz','com.br','com.tr','co.za','com.cn','com.mx','co.in','com.sg','co.il']);
+function regDom(h){
+  h = (h || '').toLowerCase().replace(/\.$/, '');
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(h) || h.includes(':') || h.startsWith('[')) return h;
+  const p = h.split('.'); if (p.length <= 2) return h;
+  return SLD.has(p.slice(-2).join('.')) ? p.slice(-3).join('.') : p.slice(-2).join('.');
+}
+const FREEMAIL = new Set(['gmail.com','googlemail.com','yahoo.com','yahoo.gr','ymail.com','hotmail.com','hotmail.gr','outlook.com','outlook.com.gr','live.com','msn.com','aol.com','icloud.com','me.com','mail.com','gmx.com','gmx.net','proton.me','protonmail.com','zoho.com','yandex.com','yandex.ru','mail.ru','otenet.gr','windowslive.com','tutanota.com','tuta.io']);
+const GENERIC = new Set(['gov','mail','web','app','online','live','office','com','net','org','www','info']);
+const SHORTENERS = new Set(['bit.ly','tinyurl.com','t.co','goo.gl','ow.ly','is.gd','buff.ly','rebrand.ly','cutt.ly','shorturl.at','rb.gy','t.ly','tiny.cc','s.id','bl.ink','short.io','v.gd','qrco.de','tiny.one','shorturl.gg','urlz.fr','lnk.to']);
+const HOSTING = ['firebaseapp.com','web.app','pages.dev','workers.dev','netlify.app','vercel.app','herokuapp.com','glitch.me','ngrok.io','ngrok-free.app','github.io','weebly.com','wixsite.com','000webhostapp.com','blogspot.com','forms.gle','r2.dev','ipfs.io','dweb.link','s3.amazonaws.com','amazonaws.com','blob.core.windows.net','web.core.windows.net','azurewebsites.net','typeform.com','jotform.com','webflow.io','framer.app','replit.app','trycloudflare.com','godaddysites.com','square.site','mystrikingly.com','sites.google.com','storage.googleapis.com','canva.site','notion.site','surge.sh','onrender.com','fly.dev'];
+const TRACKERS = ['sendgrid.net','list-manage.com','mcsv.net','mandrillapp.com','exacttarget.com','sparkpostmail.com','mailgun.org','hubspotlinks.com','hs-sites.com','mailchi.mp','cmail19.com','cmail20.com','createsend.com','rs6.net','mktossl.com','mkt.com','awstrack.me','klclick.com','klclick1.com'];
+const BAD_TLDS = new Set(['top','xyz','click','link','zip','mov','country','gq','tk','ml','cf','ga','work','rest','cam','icu','sbs','cfd','buzz','monster','quest','beauty','hair','bond','cyou','lol','mom','autos','boats','pics','support','live','loan','win','bid','date','review','men','kim']);
+const FILE_EXT = new Set(['pdf','doc','docx','xls','xlsx','ppt','pptx','zip','html','htm','png','jpg','jpeg','gif','txt','csv','eml','msg','exe','rar','js','php','aspx','asp','jsp']);
+const inList = (h, list) => list.some(t => h === t || h.endsWith('.' + t));
+const isTrusted = h => { h = (h || '').toLowerCase(); return !FREEMAIL.has(h) && inList(h, settings.trusted); };
+const labelOf = d => regDom(d).split('.')[0];
+function lev(a, b){
+  const m = a.length, n = b.length; if (!m) return n; if (!n) return m;
+  let prev = Array.from({length: n + 1}, (_, j) => j);
+  for (let i = 1; i <= m; i++) { const cur = [i]; for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = cur; }
+  return prev[n];
+}
+const skeleton = s => s.toLowerCase().replace(/rn/g, 'm').replace(/vv/g, 'w').replace(/cl/g, 'd').replace(/0/g, 'o').replace(/[1!|i]/g, 'l').replace(/3/g, 'e').replace(/[5$]/g, 's').replace(/@/g, 'a').replace(/[-_]/g, '');
+function lookalike(host){
+  host = (host || '').toLowerCase();
+  if (!host || isTrusted(host) || inList(host, HOSTING) || FREEMAIL.has(host)) return null;
+  const hl = labelOf(host); const tokens = host.split(/[.\-_]/);
+  for (const t of settings.trusted) {
+    const tl = labelOf(t); if (!tl || GENERIC.has(tl)) continue;
+    if (hl === tl) return {t, why: `uses the name “${tl}” with a different ending (${regDom(host)} instead of ${t})`};
+    if (skeleton(hl) === skeleton(tl)) return {t, why: `swaps in look-alike characters to imitate ${t}`};
+    const L = tl.length, lim = L <= 4 ? 0 : L <= 8 ? 1 : 2;
+    if (lim && Math.abs(hl.length - L) <= lim && lev(hl, tl) <= lim) return {t, why: `differs from ${t} by only one or two letters`};
+    if (tl.length >= 3 && tokens.includes(tl)) return {t, why: `contains “${tl}” but does not belong to ${t}. The real owner is ${regDom(host)}`};
+    if (tl.length >= 6 && hl.includes(tl)) return {t, why: `contains “${tl}” but does not belong to ${t}. The real owner is ${regDom(host)}`};
+    for (const tok of tokens) {
+      if (tok.length < 3 || tok === tl) continue;
+      if (skeleton(tok) === skeleton(tl) || (lim && Math.abs(tok.length - L) <= lim && lev(tok, tl) <= lim))
+        return {t, why: `contains “${tok}”, a misspelling of “${tl}”, to imitate ${t}`};
+    }
+  }
+  return null;
+}
+
+/* ================= Address & text helpers ================= */
+function parseAddr(v){
+  if (!v) return null;
+  let email = '', name = '';
+  const m = v.match(/<\s*([^<>\s]+@[^<>\s]+)\s*>/);
+  if (m) { email = m[1]; name = v.slice(0, m.index).trim().replace(/^"(.*)"$/, '$1').trim(); }
+  else { const e = v.match(/[^\s<>"(),;:]+@[^\s<>"(),;:]+/); email = e ? e[0] : ''; name = v.replace(email, '').replace(/[()"<>]/g, '').trim(); }
+  email = email.toLowerCase().replace(/^mailto:/, '');
+  return {name, email, domain: (email.split('@')[1] || '').replace(/[>\].]+$/, '')};
+}
+const norm = s => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ');
+const word = s => new RegExp('(?<![\\p{L}\\p{N}])(?:' + s + ')(?![\\p{L}\\p{N}])', 'u');
+const BRANDS = [
+  {re: word('nbg|εθνικη τραπεζα|εθνικης τραπεζας|national bank of greece|ethniki|i-bank|ibank'), label: 'National Bank of Greece', domains: ['nbg.gr']},
+  {re: word('microsoft|office ?365|microsoft ?365|outlook|onedrive|sharepoint|teams|exchange online'), label: 'Microsoft', domains: ['microsoft.com','microsoftonline.com','office.com','office365.com','sharepoint.com','outlook.com']},
+  {re: word('paypal'), label: 'PayPal', domains: ['paypal.com']},
+  {re: word('apple|icloud|itunes'), label: 'Apple', domains: ['apple.com','icloud.com']},
+  {re: word('amazon|prime video'), label: 'Amazon', domains: ['amazon.com','amazon.de','amazon.co.uk','amazon.fr','amazon.it','amazon.es']},
+  {re: word('dhl'), label: 'DHL', domains: ['dhl.com','dhl.de','dhl.gr']},
+  {re: word('elta|ελτα|ελληνικα ταχυδρομεια'), label: 'ELTA', domains: ['elta.gr','elta-courier.gr']},
+  {re: word('aade|ααδε|taxisnet|taxis|εφορια|ανεξαρτητη αρχη δημοσιων εσοδων'), label: 'AADE / Taxisnet', domains: ['aade.gr','gov.gr','gsis.gr']},
+  {re: word('gov\\.gr|κεπ|efka|εφκα|e-efka'), label: 'a Greek government service', domains: ['gov.gr','efka.gov.gr']},
+  {re: word('docusign'), label: 'DocuSign', domains: ['docusign.com','docusign.net']},
+  {re: word('linkedin'), label: 'LinkedIn', domains: ['linkedin.com']},
+  {re: word('google|gmail'), label: 'Google', domains: ['google.com','accounts.google.com']},
+];
+function brandFor(name){
+  const n = norm(name);
+  for (const b of BRANDS) if (b.re.test(n)) return b;
+  for (const t of settings.trusted) { const tl = labelOf(t); if (tl.length >= 4 && !GENERIC.has(tl) && word(tl.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(n)) return {label: t, domains: [t]}; }
+  return null;
+}
+const STAFF = word('helpdesk|help desk|it support|it department|it team|service desk|support team|security team|administrator|admin|mailbox|postmaster|system|it-support|τμημα πληροφορικης|τεχνικη υποστηριξη|διαχειριστης|υποστηριξη');
+
+/* ================= Links ================= */
+function unwrap(href){
+  let u; try { u = new URL(href); } catch (e) { return {url: null, wrapped: false}; }
+  let wrapped = false;
+  for (let i = 0; i < 4; i++) {
+    const h = u.hostname.toLowerCase(); let inner = null;
+    if (/(^|\.)safelinks\.protection\.outlook\.com$/.test(h)) inner = u.searchParams.get('url');
+    else if (/(^|\.)google\.[a-z.]+$/.test(h) && u.pathname === '/url') inner = u.searchParams.get('q') || u.searchParams.get('url');
+    else if (/urldefense\.proofpoint\.com$/.test(h) && u.searchParams.get('u')) { try { inner = decodeURIComponent(u.searchParams.get('u').replace(/-/g, '%').replace(/_/g, '/')); } catch (e) {} }
+    else if (/urldefense\.com$/.test(h)) { const m = u.href.match(/__(https?:\/\/[^_]+?)__/); if (m) inner = m[1]; }
+    if (!inner) break;
+    try { u = new URL(inner); wrapped = true; } catch (e) { break; }
+  }
+  return {url: u, wrapped};
+}
+function collectLinks(m){
+  const raw = []; let hasForm = false; const texts = [];
+  m.html.forEach(html => {
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    doc.querySelectorAll('script,style').forEach(e => e.remove());
+    if (doc.querySelector('form')) hasForm = true;
+    doc.querySelectorAll('form[action]').forEach(f => raw.push({text: '[form submits to]', href: f.getAttribute('action')}));
+    doc.querySelectorAll('a[href],area[href]').forEach(a => {
+      let t = (a.textContent || '').replace(/\s+/g, ' ').trim();
+      if (!t) { const img = a.querySelector('img'); t = img ? '[image' + (img.getAttribute('alt') ? ': ' + img.getAttribute('alt') : '') + ']' : ''; }
+      raw.push({text: t, href: a.getAttribute('href')});
+    });
+    texts.push(doc.body ? doc.body.textContent : '');
+  });
+  m.text.forEach(t => {
+    texts.push(t);
+    if (m.html.length) return;
+    const used = [];
+    t.replace(/([^\n<>]{1,100}?)\s*<((?:https?|ftp):\/\/[^\s<>]+)>/gi, (all, txt, url) => { raw.push({text: txt.trim(), href: url}); used.push(url); return all; });
+    (t.match(/\b(?:https?:\/\/|www\.)[^\s<>"'\])]+/gi) || []).forEach(u => { u = u.replace(/[.,;:!?]+$/, ''); if (!used.includes(u)) raw.push({text: u, href: u}); });
+  });
+  const seen = new Set(); const links = [];
+  raw.forEach(r => {
+    let href = (r.href || '').trim(); if (!href || href.startsWith('#') || /^(mailto|tel|cid|sms):/i.test(href)) return;
+    if (/^www\./i.test(href)) href = 'http://' + href;
+    const key = r.text + '\u0000' + href; if (seen.has(key)) return; seen.add(key);
+    links.push(checkLink(r.text, href));
+  });
+  return {links, hasForm, bodyText: texts.join('\n')};
+}
+function checkLink(text, href){
+  const L = {text, href, issues: [], trusted: false, host: '', final: href, wrapped: false};
+  const add = (sev, key, msg) => L.issues.push({sev, key, msg});
+  if (/^\s*(javascript|data|vbscript|file):/i.test(href)) { add('high', 'proto', 'Runs code or opens a local file instead of a normal web page'); return L; }
+  const {url, wrapped} = unwrap(href);
+  if (!url || !/^(https?|ftp):$/.test(url.protocol)) { if (!url) add('low', 'bad', 'Could not read this address'); return L; }
+  L.wrapped = wrapped; L.final = url.href; const h = L.host = url.hostname.toLowerCase();
+  L.trusted = isTrusted(h);
+  if (url.username || url.password || /^[a-z]+:\/\/[^/?#]*@/i.test(href)) add('high', 'at', 'Uses an “@” trick. The real site is the part after the “@”');
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(h) || h.startsWith('[')) add('high', 'ip', 'Goes to a raw IP address instead of a named website');
+  if (h.includes('xn--')) add('high', 'puny', 'Uses international characters that can imitate normal letters');
+  const look = lookalike(h); if (look) add('high', 'look', `Look-alike domain: ${h} ${look.why}`);
+  // Text shows one site, link goes elsewhere
+  const tm = (text || '').toLowerCase().match(/(?:https?:\/\/)?((?:[a-z0-9-]+\.)+([a-z]{2,24}))(?=[\/:?#\s]|$)/);
+  if (tm && !FILE_EXT.has(tm[2]) && !/^\d/.test(tm[1])) {
+    const shown = tm[1].replace(/^www\./, '');
+    if (regDom(shown) !== regDom(h) && !(isTrusted(shown) && L.trusted && settings.trusted.find(t => inList(shown, [t])) === settings.trusted.find(t => inList(h, [t])))) {
+      if (inList(h, TRACKERS)) add('medium', 'deceptive-track', `Text shows ${shown}, but the link goes through the tracking service ${regDom(h)}, so the final site can't be checked`);
+      else add('high', 'deceptive', `Text shows ${shown}, but the link really opens ${h}`);
+    }
+  }
+  if (SHORTENERS.has(h) || SHORTENERS.has(regDom(h))) add('medium', 'short', 'Shortened link that hides the real destination');
+  if (!L.trusted && inList(h, HOSTING)) add('medium', 'host', `Free hosting or forms service (${regDom(h)}) that is often used for fake login pages`);
+  const tld = h.split('.').pop(); if (!L.trusted && BAD_TLDS.has(tld)) add('medium', 'tld', `Unusual domain ending “.${tld}” that is common in spam and phishing`);
+  if (/\.(exe|scr|js|vbs|bat|cmd|msi|iso|img|zip|rar|7z|hta|lnk|apk|docm|xlsm)(\?|$)/i.test(url.pathname)) add('medium', 'file', 'Downloads a file directly');
+  if (url.protocol === 'http:' && !L.trusted) add('low', 'http', 'Not encrypted (http instead of https)');
+  if (!L.trusted && h.split('.').length > 5) add('low', 'deep', 'Unusually long chain of subdomains');
+  return L;
+}
+
+/* ================= Content (language) ================= */
+const PHRASES = {
+  urgency: {sev: 'medium', title: 'Creates urgency', re: [/\burgent/, /\bimmediately\b/, /within (24|48|12|72) hours/, /as soon as possible/, /final (notice|warning|reminder)/, /\bact now\b/, /expires? (today|soon|in)/, /last chance/, /επειγ/, /αμεσα/, /εντος (24|48|12|72) ωρων/, /τελευταια (ειδοποιηση|υπενθυμιση|ευκαιρια)/, /το συντομοτερο/]},
+  threat: {sev: 'medium', title: 'Threatens to close or block something', re: [/(account|mailbox|card|access|service)[^.]{0,40}(suspend|lock|disabl|terminat|clos|restrict|block|deactivat|delet)/, /unusual (sign.?in|activity|login)/, /(suspicious|unauthori[sz]ed) (activity|login|sign.?in|transaction)/, /(λογαριασμ|καρτ|θυριδ|προσβασ)[^.]{0,40}(αναστολ|κλειδω|απενεργοποι|μπλοκ|δεσμευ|περιορισ|διαγραφ|κλεισ)/, /υποπτ(η|ες) (δραστηριοτητ|συνδεσ|συναλλαγ)/, /μη εξουσιοδοτημεν/]},
+  creds: {sev: 'medium', title: 'Asks you to log in or confirm personal details', re: [/verify your (account|identity|information|details|email|mailbox)/, /confirm your (account|identity|password|details|information|email)/, /(update|validate|re-?enter|reset) your (password|credentials|details|information|payment|billing|account)/, /(password|passcode|pin|otp|one.time (pass)?code)[^.]{0,20}(expir|reset|confirm|enter)/, /sign in to (view|restore|keep|confirm|continue)/, /(επιβεβαιω|επαληθευ|ενημερω|επικαιροποι)[^.]{0,40}(στοιχει|λογαριασμ|ταυτοτητ|κωδικ)/, /κωδικ(ο|ος|ου|ους)? (προσβασης|pin|otp|ασφαλειας|μιας χρησης)/, /(username|ονομα χρηστη)[^.]{0,30}(password|κωδικ)/]},
+  money: {sev: 'medium', title: 'Talks about payments, refunds, prizes or bank details', re: [/gift ?cards?/, /wire transfer/, /(bank|payment|banking) (details|information) (have |has )?changed/, /new (bank )?(account|iban)/, /\bbitcoin|crypto ?(currency)? ?wallet/, /outstanding (invoice|payment|balance)/, /(refund|tax refund|compensation)[^.]{0,20}(pending|available|waiting|approved)/, /you (have )?won\b/, /(επιστροφη|αποζημιωση)[^.]{0,30}(φορου|χρηματων|ποσου)/, /κερδισ(ατε|ες)/, /δωροκαρτ/, /νε(ο|ος) (iban|λογαριασμ)/, /εκκρεμ(ης|ει|ουσα|οτητα)[^.]{0,20}(πληρωμ|οφειλ|χρεωσ)/, /αλλαγη (iban|τραπεζικ)/, /εμβασμα/]},
+  parcel: {sev: 'medium', title: 'Parcel or delivery problem story', re: [/(parcel|package|shipment|delivery)[^.]{0,40}(on hold|pending|failed|unable|customs|fee|suspended)/, /(δεμα|αποστολη|δεματ)[^.]{0,40}(εκκρεμ|τελων|χρεωσ|αδυνατ|δεσμευ|επιστρ)/]},
+  generic: {sev: 'low', title: 'Generic greeting instead of your name', re: [/dear (customer|user|client|valued|account holder|sir|madam|member|employee)/, /αγαπητ(ε|η|οι) (πελατ|χρηστ|συνεργατ|μελ)/]},
+  click: {sev: 'low', title: 'Pushes you to click', re: [/click (here|below|the (link|button))/, /(κανε|κανετε) κλικ/, /πατηστε (εδω|στο|τον)/, /κλικ εδω/]},
+};
+function langCheck(text){
+  const n = norm(text); const hits = {};
+  for (const [k, c] of Object.entries(PHRASES)) {
+    const found = [];
+    c.re.forEach(r => { const m = n.match(r); if (m && found.length < 3) found.push(m[0].trim()); });
+    if (found.length) hits[k] = found;
+  }
+  return hits;
+}
+
+/* ================= Attachments ================= */
+const EXE = /\.(exe|scr|com|pif|bat|cmd|vbs|vbe|js|jse|wsf|wsh|hta|msi|msp|ps1|psm1|jar|lnk|reg|cpl|iso|img|vhd|vhdx|appx|msix|xll|iqy|slk|url|scf|chm|application|gadget|one|apk|dll|sys)$/i;
+const HTML = /\.(html?|shtml|xhtml|svg|mht|mhtml)$/i;
+const MACRO = /\.(docm|xlsm|pptm|dotm|xltm|xlam|ppam|xlsb)$/i;
+const ARCH = /\.(zip|rar|7z|gz|tgz|tar|ace|cab|arj|z|bz2|xz)$/i;
+
+/* ================= Analysis ================= */
+const WEIGHT = {high: 35, medium: 15, low: 5, info: 0, ok: 0};
+const ORDER = {high: 0, medium: 1, low: 2, info: 3, ok: 4};
+function analyze(m){
+  const F = []; const add = (sev, title, detail) => F.push({sev, title, detail});
+  const hv = n => { const f = m.headers.find(x => x[0] === n); return f ? hval(f[1]) : ''; };
+  const from = parseAddr(hv('from')), rt = parseAddr(hv('reply-to')), rp = parseAddr(hv('return-path'));
+  const subject = hv('subject');
+
+  // ---- Authentication
+  const auth = {spf: '', dkim: '', dmarc: '', compauth: ''};
+  const ars = m.headers.filter(x => x[0] === 'authentication-results').map(x => hval(x[1]));
+  const ar = ars.find(a => /dmarc\s*=/i.test(a)) || ars[0] || '';
+  for (const k of Object.keys(auth)) { const mm = ar.match(new RegExp('\\b' + k + '\\s*=\\s*([a-z]+)', 'i')); if (mm) auth[k] = mm[1].toLowerCase(); }
+  if (!auth.spf) { const mm = hv('received-spf').match(/^\s*([a-z]+)/i); if (mm) auth.spf = mm[1].toLowerCase(); }
+  const fdom = from ? from.domain : '';
+  if (m.hasHeaders) {
+    if (auth.dmarc === 'fail') add('high', 'Sender address is forged (DMARC failed)', `The receiving mail server checked whether this email really came from ${fdom || 'the sender domain'}, and it did not. The “From” address is probably fake.`);
+    else if (auth.compauth === 'fail') add('high', 'Sender could not be verified (Microsoft check failed)', 'Microsoft 365 could not confirm that this email really came from the address shown (compauth=fail).');
+    if (['fail', 'softfail', 'permerror'].includes(auth.spf)) add('medium', `SPF check: ${auth.spf}`, 'The server that sent this email is not authorised to send mail for the sender’s domain.');
+    if (['fail', 'permerror'].includes(auth.dkim)) add('medium', 'Digital signature (DKIM) failed', 'The email’s signature is broken, so it may have been forged or changed on the way.');
+    if (!ar && !auth.spf) add('info', 'No authentication results in the headers', 'SPF, DKIM and DMARC results are missing, so the real sender cannot be confirmed. The headers may be incomplete.');
+    else if (auth.dmarc === 'none' && !isTrusted(fdom)) add('low', 'Sender domain has no anti-spoofing protection', `${fdom} does not publish a DMARC policy, so others can more easily send email that pretends to come from it.`);
+    if ((auth.dmarc === 'pass' || auth.dmarc === 'bestguesspass') && from) add('ok', `Really sent by ${regDom(fdom)}`, 'SPF/DKIM/DMARC passed. This proves who sent the email, not that the sender can be trusted: scammers can also authenticate their own look-alike domains.');
+  } else {
+    add('info', 'Sender not verified', 'Only the text of the email was checked. To check the real sender, paste the full message source or drop the .eml/.msg file.');
+  }
+
+  // ---- Sender
+  if (from && from.email) {
+    const fTrusted = isTrusted(fdom), free = FREEMAIL.has(fdom) || FREEMAIL.has(regDom(fdom));
+    const nameEmails = (from.name.match(/[^\s<>"'()]+@[^\s<>"'()]+/g) || []).map(e => e.toLowerCase()).filter(e => e !== from.email);
+    if (nameEmails.length) add('high', 'The sender name shows a different email address', `The name reads “${from.name}”, but the email actually came from ${from.email}.`);
+    const brand = brandFor(from.name);
+    if (brand && !inList(fdom, brand.domains) && !(brand.domains.includes('nbg.gr') ? false : fTrusted)) add('high', `Sender claims to be ${brand.label}, but isn't`, `The name “${from.name}” suggests ${brand.label}, but the address ${from.email} does not belong to ${brand.domains[0]}.`);
+    else if (!fTrusted && STAFF.test(norm(from.name))) add('medium', 'Pretends to be a support, IT or admin team', `“${from.name}” sounds like an internal or support team, but it is sent from an outside address (${from.email}).`);
+    const look = lookalike(fdom); if (look) add('high', 'Look-alike sender domain', `${fdom} ${look.why}.`);
+    if (fdom.includes('xn--')) add('high', 'Sender domain uses international look-alike characters', `${fdom} contains characters that can imitate normal letters.`);
+    if (free) add(brand ? 'medium' : 'low', 'Sent from a free personal mailbox', `${fdom} is a free email service where anyone can create an address. Banks and companies do not send official email from these.`);
+  } else if (m.hasHeaders && !m.headersOnly) add('medium', 'No sender address', 'The email has no readable “From” address.');
+
+  if (rt && rt.email && from && from.email && regDom(rt.domain) !== regDom(fdom)) {
+    const rtFree = FREEMAIL.has(regDom(rt.domain));
+    add(rtFree || isTrusted(fdom) ? 'high' : 'medium', 'Replies go to a different address', `If you press Reply, your answer goes to ${rt.email} instead of ${from.email}.` + (rtFree ? ' That is a free personal mailbox.' : ''));
+  }
+  if (rp && rp.domain && from && regDom(rp.domain) !== regDom(fdom) && auth.dmarc !== 'pass' && !(rt && rt.email && regDom(rt.domain) !== regDom(fdom)))
+    add('low', 'Technical sender differs from the visible sender', `The bounce address (Return-Path) is at ${rp.domain}, while the sender shows ${fdom}. This is common for newsletters but also for spoofing.`);
+  if (m.hasHeaders && /^\s*(re|fw|fwd|σχετ|πρθ|απ|aw|wg|tr)\s*:/i.test(subject) && !hv('in-reply-to') && !hv('references'))
+    add('medium', 'Pretends to be a reply or forward', `The subject starts with “${subject.split(':')[0]}:” but the email is not part of an existing conversation. This trick makes a message look familiar.`);
+
+  // ---- Links
+  const {links, hasForm, bodyText} = collectLinks(m);
+  if (hasForm) add('high', 'Contains a form inside the email', 'Real organisations do not ask you to type information directly into an email.');
+  const byKey = {};
+  links.forEach(l => l.issues.forEach(i => { (byKey[i.key] = byKey[i.key] || {sev: i.sev, items: []}).items.push(i.msg); }));
+  const LTITLE = {proto: 'Link that runs code', at: 'Link uses the “@” trick', ip: 'Link goes to an IP address', puny: 'Link uses look-alike international characters', look: 'Link to a look-alike domain', deceptive: 'Link text does not match where it goes', 'deceptive-track': 'Link destination hidden behind a tracking service', short: 'Shortened link hides the destination', host: 'Link to a free hosting or forms site', tld: 'Link with an unusual domain ending', file: 'Link downloads a file', http: 'Unencrypted link', deep: 'Link with many subdomains', bad: 'Unreadable link'};
+  Object.entries(byKey).forEach(([k, v]) => { const u = [...new Set(v.items)]; add(v.sev, LTITLE[k] || k, u.slice(0, 4).join(' • ') + (u.length > 4 ? ` • and ${u.length - 4} more` : '')); });
+  if (links.length && links.every(l => l.trusted)) add('ok', 'All links go to trusted domains', 'Every link points to a domain from your trusted list.');
+
+  // ---- Attachments
+  m.attachments.forEach(a => {
+    const n = (a.name || '').trim();
+    if (/[‮‭‎‏]/.test(n)) add('high', 'Attachment name is disguised', `“${n}” contains hidden characters that reverse the text to hide the real file type.`);
+    else if (/\.(pdf|docx?|xlsx?|pptx?|jpe?g|png|txt|csv|rtf)\.[a-z0-9]{2,12}$/i.test(n) && (EXE.test(n) || HTML.test(n) || ARCH.test(n))) add('high', 'Attachment with a fake double extension', `“${n}” pretends to be a document but is really a .${n.split('.').pop()} file.`);
+    else if (EXE.test(n)) add('high', 'Dangerous attachment (program or script)', `“${n}” can run code on your computer. Do not open it.`);
+    else if (HTML.test(n)) add('high', 'Web page as attachment', `“${n}” opens in your browser. Attached web pages are a common way to show fake login screens.`);
+    else if (MACRO.test(n)) add('high', 'Office document with macros', `“${n}” can contain macros that install malware. Do not click “Enable content”.`);
+    else if (ARCH.test(n)) add('medium', 'Compressed (zip/rar) attachment', `“${n}” can hide dangerous files inside. Be careful, especially if it is password-protected.`);
+  });
+
+  // ---- Language
+  const hits = langCheck(subject + '\n' + bodyText);
+  for (const [k, found] of Object.entries(hits)) add(PHRASES[k].sev, PHRASES[k].title, 'Found: ' + found.map(f => `“${f}”`).join(', '));
+  if (hits.creds && (hits.urgency || hits.threat)) add('high', 'Classic phishing pattern: pressure plus a login request', 'The email combines urgency or threats with a request to log in or confirm your details. This is the most common phishing pattern.');
+  else if (hits.money && (hits.urgency || hits.threat)) add('high', 'Classic fraud pattern: pressure plus money', 'The email combines urgency with payments or bank details. Always confirm by phone using a number you already know.');
+
+  // ---- Score
+  let score = 0; F.forEach(f => score += WEIGHT[f.sev]);
+  score = Math.min(100, score);
+  const highs = F.filter(f => f.sev === 'high').length;
+  let level = score >= 50 || highs >= 2 ? 'high' : (score >= 20 || highs >= 1 ? 'med' : 'low');
+  F.sort((a, b) => ORDER[a.sev] - ORDER[b.sev]);
+  return {F, score, level, from, rt, subject, auth, links, attachments: m.attachments, m};
+}
+
+/* ================= Rendering ================= */
+const SEVLABEL = {high: 'High', medium: 'Medium', low: 'Low', info: 'Note', ok: 'Good'};
+function chip(label, val){
+  const v = (val || '—').toLowerCase();
+  const cls = v === 'pass' || v === 'bestguesspass' ? 't-ok' : ['fail', 'softfail', 'permerror'].includes(v) ? 't-high' : v === '—' ? 't-low' : 't-medium';
+  return `<span class="tag ${cls}">${esc(label)}: ${esc(v)}</span>`;
+}
+function render(r){
+  const V = {
+    high: ['High risk: probably phishing', 'Do not click any links, open attachments, or reply.'],
+    med: ['Suspicious: be careful', 'Some warning signs were found. Confirm with the sender through a channel you already know before you act.'],
+    low: ['No major warning signs found', 'This does not guarantee the email is safe. Stay alert if it asks for passwords, codes, money or urgent action.'],
+  }[r.level];
+  let h = `<div class="verdict v-${r.level}"><div class="score">${r.score}<small>risk / 100</small></div><div><h2>${V[0]}</h2><p>${V[1]}</p></div></div>`;
+
+  if (r.level !== 'low') h += `<div class="card todo"><h3>What to do now</h3><ol>
+    <li>Do not click links, open attachments, scan QR codes, or reply.</li>
+    <li>Never give passwords, PINs or one-time codes (OTP) by email, phone or on a page you opened from an email. Your bank and IT team will never ask for them.</li>
+    <li>${esc(settings.report)}</li>
+    <li>If you already clicked or entered details, change your password right away and contact IT Security immediately.</li></ol></div>`;
+
+  h += `<div class="card"><h3>Sender</h3><dl>`;
+  if (r.from) h += `<dt>From</dt><dd>${r.from.name ? esc(r.from.name) + ' ' : ''}&lt;<b>${esc(r.from.email || '?')}</b>&gt;</dd>`;
+  if (r.rt && r.rt.email) h += `<dt>Reply-To</dt><dd>${esc(r.rt.email)}</dd>`;
+  if (r.subject) h += `<dt>Subject</dt><dd>${esc(r.subject)}</dd>`;
+  if (!r.from && !r.subject) h += `<dt>—</dt><dd class="muted">No headers provided</dd>`;
+  h += `</dl>`;
+  if (r.m.hasHeaders) h += `<div class="chips">${chip('SPF', r.auth.spf)}${chip('DKIM', r.auth.dkim)}${chip('DMARC', r.auth.dmarc)}${r.auth.compauth ? chip('CompAuth', r.auth.compauth) : ''}</div>`;
+  h += `</div>`;
+
+  const flags = r.F.filter(f => f.sev !== 'ok'), good = r.F.filter(f => f.sev === 'ok');
+  h += `<div class="card"><h3>Findings (${flags.length})</h3>`;
+  h += flags.length || good.length ? `<ul class="findings">${flags.concat(good).map(f => `<li><span class="tag t-${f.sev}">${SEVLABEL[f.sev]}</span><div><b>${esc(f.title)}</b><div class="d">${esc(f.detail)}</div></div></li>`).join('')}</ul>` : `<p class="muted">Nothing suspicious detected.</p>`;
+  h += `</div>`;
+
+  if (r.links.length) {
+    h += `<div class="card"><h3>Links (${r.links.length})</h3><p class="small muted" style="margin-top:-4px">The address on the right is where each link really goes. Look at the bold part, which is the actual website.</p><div class="tbl"><table><tr><th>Shown text</th><th>Real destination</th><th>Rating</th></tr>`;
+    r.links.forEach(l => {
+      const worst = l.issues.length ? l.issues.map(i => i.sev).sort((a, b) => ORDER[a] - ORDER[b])[0] : (l.trusted ? 'ok' : 'info');
+      const lbl = l.issues.length ? SEVLABEL[worst] : (l.trusted ? 'Trusted' : 'Unknown');
+      const host = l.host ? `<div class="host">${esc(l.host)}</div>` : '';
+      h += `<tr><td>${esc(l.text || '(no text)')}</td><td>${host}<div class="url">${esc(l.final.length > 160 ? l.final.slice(0, 160) + '…' : l.final)}</div>${l.wrapped ? '<div class="small muted">unwrapped from a security link</div>' : ''}</td><td><span class="tag t-${worst}">${lbl}</span></td></tr>`;
+    });
+    h += `</table></div></div>`;
+  }
+  if (r.attachments.length) h += `<div class="card"><h3>Attachments (${r.attachments.length})</h3><ul>${r.attachments.map(a => `<li>${esc(a.name)}</li>`).join('')}</ul></div>`;
+
+  const notes = (r.m.notes || []).slice();
+  if (r.m.headersOnly) notes.push('Only headers were provided, so links, attachments and wording were not checked.');
+  if (!r.m.hasHeaders) notes.push('Without headers the real sender cannot be checked. Paste the full message source for a complete check.');
+  if (notes.length) h += `<div class="card small muted">${notes.map(esc).join('<br>')}</div>`;
+  $('#results').innerHTML = h;
+  if (window.innerWidth < 980) $('#results').scrollIntoView({behavior: 'smooth'});
+}
+function showError(msg){ $('#results').innerHTML = `<div class="card"><h3>Could not read this email</h3><p class="muted">${esc(msg)}</p></div>`; }
+
+/* ================= Input handling ================= */
+let fileModel = null;
+function run(){
+  try {
+    const raw = $('#raw').value;
+    let m = fileModel;
+    if (!m) { if (!raw.trim()) { showError('Paste an email or drop a file first.'); return; } m = modelFromBin(str2bin(raw)); }
+    render(analyze(m));
+  } catch (e) { console.error(e); showError(e.message || String(e)); }
+}
+async function loadFile(f){
+  try {
+    const buf = await f.arrayBuffer(); const u = new Uint8Array(buf);
+    if (u.length > 8 && u[0] === 0xD0 && u[1] === 0xCF && u[2] === 0x11 && u[3] === 0xE0) {
+      fileModel = modelFromMsg(buf);
+      $('#raw').value = `[Outlook message loaded: ${f.name}]\n\n` + (fileModel.headers.map(x => x[0] + ': ' + hval(x[1])).join('\n'));
+    } else {
+      const bin = bytes2bin(u); fileModel = modelFromBin(bin);
+      $('#raw').value = decodeBytes(u, 'utf-8');
+    }
+    run();
+  } catch (e) { console.error(e); fileModel = null; showError('Could not read ' + f.name + ': ' + (e.message || e)); }
+}
+$('#raw').addEventListener('input', () => { fileModel = null; });
+$('#go').onclick = run;
+$('#clear').onclick = () => { $('#raw').value = ''; fileModel = null; location.reload(); };
+$('#open').onclick = () => $('#file').click();
+$('#file').onchange = e => { if (e.target.files[0]) loadFile(e.target.files[0]); e.target.value = ''; };
+document.addEventListener('keydown', e => { if (e.ctrlKey && e.key === 'Enter') run(); });
+['dragenter', 'dragover'].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); $('#raw').classList.add('drag'); }));
+['dragleave', 'drop'].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); if (ev === 'drop' || e.target === $('#raw')) $('#raw').classList.remove('drag'); }));
+document.addEventListener('drop', e => {
+  const f = e.dataTransfer && e.dataTransfer.files[0];
+  if (f) loadFile(f);
+  else { const t = e.dataTransfer && e.dataTransfer.getData('text'); if (t) { $('#raw').value = t; fileModel = null; run(); } }
+});
+
+$('#example').onclick = () => {
+  fileModel = null;
+  $('#raw').value = `Received: from mail.micros0ft-support.com (185.244.25.17) by mx.example.com
+Authentication-Results: mx.example.com; spf=softfail (sender IP is 185.244.25.17) smtp.mailfrom=micros0ft-support.com; dkim=none (message not signed) header.d=none; dmarc=fail action=quarantine header.from=micros0ft-support.com; compauth=fail reason=001
+From: "Microsoft 365 Security Team" <security-alert@micros0ft-support.com>
+Reply-To: m365.helpdesk.verify@gmail.com
+To: you@example.com
+Subject: RE: Urgent - Your mailbox will be suspended
+Date: Tue, 01 Dec 2026 08:14:22 +0200
+Message-ID: <a1b2c3@micros0ft-support.com>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="XYZ"
+
+--XYZ
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+<html><body><p>Dear user,</p>
+<p>We detected unusual sign-in activity on your account. Your mailbox will be suspended within 24 hours unless you verify your account immediately.</p>
+<p><a href=3D"http://login.micros0ft-support.com/verify?id=3D8812">https://account.microsoft.com/security</a></p>
+<p>Αγαπητέ πελάτη, επιβεβαιώστε τα στοιχεία του λογαριασμού σας άμεσα.</p>
+<p><a href=3D"https://bit.ly/3xYzAbc">Click here</a> to keep your current password.</p>
+</body></html>
+--XYZ
+Content-Type: application/octet-stream; name="Invoice_2026.pdf.html"
+Content-Disposition: attachment; filename="Invoice_2026.pdf.html"
+Content-Transfer-Encoding: base64
+
+PGh0bWw+PC9odG1sPg==
+--XYZ--
+`;
+  run();
+};
+</script>
+</body>
+</html>
